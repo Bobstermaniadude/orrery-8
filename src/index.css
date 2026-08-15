@@ -1,1 +1,113 @@
 @import "tailwindcss";
+
+:root {
+  --ink: #e8eef7;
+  --muted: #8b98ad;
+  --amber: #ffb547;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #04070f;
+  color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: "Unbounded", "IBM Plex Sans", sans-serif;
+}
+
+.font-plex-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+::selection {
+  background: rgba(255, 181, 71, 0.35);
+  color: #fff7ea;
+}
+
+/* ---- ambient motion ---------------------------------------------------- */
+
+@keyframes nebula-drift {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(1.5%, 1.5%, 0) scale(1.07);
+  }
+}
+
+.animate-nebula {
+  animation: nebula-drift 80s ease-in-out infinite alternate;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.72);
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes scan-flicker {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  94% {
+    opacity: 0.4;
+  }
+  96% {
+    opacity: 0.85;
+  }
+}
+
+.animate-scan {
+  animation: scan-flicker 7s linear infinite;
+}
+
+/* thin custom scrollbar inside the dossier panel */
+.dossier-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.dossier-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dossier-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 152, 173, 0.3);
+  border-radius: 99px;
+}
