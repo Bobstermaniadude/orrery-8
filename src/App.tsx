@@ -3,10 +3,15 @@ import Controls from "./components/Controls";
 import InfoPanel from "./components/InfoPanel";
 import Orrery from "./components/Orrery";
 import { SunMark } from "./components/Icons";
-import { BODIES } from "./data/planets";
+import { BODIES, INDEX_BODIES } from "./data/planets";
 
 const NOISE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E";
+  "image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E";
+
+interface ViewCommand {
+  kind: "in" | "out" | "reset";
+  id: number;
+}
 
 function CornerTicks() {
   const base = "pointer-events-none fixed z-20 h-5 w-5 border-[#8b98ad]/35";
@@ -26,10 +31,16 @@ export default function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
+  const [zoom, setZoom] = useState(1);
   const [showOrbits, setShowOrbits] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
+  const [showTrails, setShowTrails] = useState(true);
+  const [trueSizes, setTrueSizes] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
   const [simDays, setSimDays] = useState(0);
+  const [liveAU, setLiveAU] = useState<number | null>(null);
   const [resetToken, setResetToken] = useState(0);
+  const [viewCommand, setViewCommand] = useState<ViewCommand | null>(null);
 
   const selected = BODIES.find((b) => b.id === selectedId) ?? null;
   const active = BODIES.find((b) => b.id === (hoveredId ?? selectedId)) ?? null;
@@ -39,8 +50,17 @@ export default function App() {
 
   const handleSelect = useCallback((id: string | null) => setSelectedId(id), []);
   const handleHover = useCallback((id: string | null) => setHoveredId(id), []);
-  const handleTime = useCallback((d: number) => setSimDays(d), []);
-  const handleReset = useCallback(() => setResetToken((t) => t + 1), []);
+  const handleTime = useCallback((d: number, rAU: number | null) => {
+    setSimDays(d);
+    setLiveAU(rAU);
+  }, []);
+  const handleZoom = useCallback((z: number) => setZoom(z), []);
+  const handleReset = useCallback(() => {
+    setResetToken((t) => t + 1);
+  }, []);
+  const sendView = useCallback((kind: ViewCommand["kind"]) => {
+    setViewCommand((v) => ({ kind, id: (v?.id ?? 0) + 1 }));
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -88,10 +108,15 @@ export default function App() {
         speed={speed}
         showOrbits={showOrbits}
         showLabels={showLabels}
+        showTrails={showTrails}
+        trueSizes={trueSizes}
+        showGrid={showGrid}
         resetToken={resetToken}
+        viewCommand={viewCommand}
         onSelect={handleSelect}
         onHover={handleHover}
         onTime={handleTime}
+        onZoom={handleZoom}
       />
 
       <CornerTicks />
@@ -117,6 +142,9 @@ export default function App() {
           {active ? (
             <span>
               {hoveredId ? "Locking" : "Tracking"} · <span style={{ color: active.colors.light }}>{active.name}</span>
+              {selected && selected.kind === "planet" && liveAU !== null && (
+                <span className="text-[#7f8ca3]"> · r {liveAU.toFixed(2)} AU</span>
+              )}
             </span>
           ) : (
             <span>Scanning — select a body</span>
@@ -129,17 +157,17 @@ export default function App() {
         aria-label="Celestial bodies"
         className="absolute right-6 top-6 z-30 flex max-w-[52vw] flex-wrap justify-end gap-1.5 md:right-8 md:top-7 md:max-w-[44vw]"
       >
-        {BODIES.map((b) => {
+        {INDEX_BODIES.map((b) => {
           const isSel = selectedId === b.id;
           const isHov = hoveredId === b.id;
           return (
             <button
               key={b.id}
-              title={b.name}
               onClick={() => setSelectedId(isSel ? null : b.id)}
               onMouseEnter={() => setHoveredId(b.id)}
               onMouseLeave={() => setHoveredId((h) => (h === b.id ? null : h))}
               aria-pressed={isSel}
+              title={`${b.name} — ${b.distanceAU} from the Sun`}
               className={[
                 "flex items-center gap-1.5 border px-2 py-1 transition-all duration-200",
                 isSel
@@ -174,20 +202,30 @@ export default function App() {
         playing={playing}
         speed={speed}
         simDays={simDays}
+        zoom={zoom}
         showOrbits={showOrbits}
         showLabels={showLabels}
+        showTrails={showTrails}
+        trueSizes={trueSizes}
+        showGrid={showGrid}
         onTogglePlay={() => setPlaying((p) => !p)}
         onSpeed={setSpeed}
         onReset={handleReset}
         onToggleOrbits={() => setShowOrbits((v) => !v)}
         onToggleLabels={() => setShowLabels((v) => !v)}
+        onToggleTrails={() => setShowTrails((v) => !v)}
+        onToggleTrueSizes={() => setTrueSizes((v) => !v)}
+        onToggleGrid={() => setShowGrid((v) => !v)}
+        onZoomIn={() => sendView("in")}
+        onZoomOut={() => sendView("out")}
+        onViewReset={() => sendView("reset")}
       />
 
       {/* ---- hint line --------------------------------------------------- */}
       <div className="font-plex-mono pointer-events-none absolute bottom-6 right-8 z-30 hidden text-right text-[9px] uppercase leading-relaxed tracking-[0.22em] text-[#5f6b82] lg:block">
-        Click a world to open its dossier
+        Drag rotate · Scroll zoom · Right-drag pan
         <br />
-        Space — pause · ← → — travel · sizes compressed
+        Space pause · ← → travel · Click a world for its dossier
       </div>
 
       {/* ---- grain -------------------------------------------------------- */}

@@ -1,5 +1,5 @@
 import type { CelestialBody } from "../data/planets";
-import { EARTH_DIAMETER_KM } from "../data/planets";
+import { EARTH_DIAMETER_KM, PLANETS } from "../data/planets";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./Icons";
 
 function rgba(hex: string, a: number): string {
@@ -58,7 +58,12 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
                 className="font-plex-mono border px-2 py-1 text-[9px] uppercase tracking-[0.24em]"
                 style={{ color: c.base, borderColor: rgba(c.base, 0.4), background: rgba(c.base, 0.08) }}
               >
-                {body.kind === "star" ? "Star · System Primary" : `Planet · No. ${["01", "02", "03", "04", "05", "06", "07", "08"][ ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"].indexOf(body.id) ]}`}
+                {body.kind === "star"
+                  ? "Star · System Primary"
+                  : (() => {
+                      const n = PLANETS.findIndex((p) => p.id === body.id);
+                      return n === -1 ? body.type : `Planet · No. 0${n + 1}`;
+                    })()}
               </div>
               <button
                 onClick={onClose}
@@ -94,14 +99,30 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
               </div>
             </div>
 
+            {/* orbital elements */}
+            <div
+              className="font-plex-mono mt-7 flex items-center gap-3 text-[9.5px] uppercase tracking-[0.18em]"
+              style={{ color: c.base }}
+            >
+              <span>Orbital elements</span>
+              <span className="h-px flex-1" style={{ background: rgba(c.base, 0.3) }} />
+              <span className="text-[#9aa7bd]">
+                {body.kind === "star"
+                  ? "—"
+                  : `e ${body.ecc.toFixed(3)} · i ${body.inclDeg.toFixed(1)}° · a ${body.aAU.toFixed(2)} AU`}
+              </span>
+            </div>
+
             {/* stats */}
-            <div className="mt-7 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <Stat label="Diameter" value={body.diameter} accent={c.light} />
               <Stat label="Dist. from Sun" value={`${body.distance} · ${body.distanceAU}`} accent={c.light} />
               <Stat label="Orbital period" value={body.orbitPeriod} accent={c.light} />
               <Stat label="Day length" value={body.dayLength} accent={c.light} />
               <Stat label="Orbital velocity" value={body.velocity} accent={c.light} />
               <Stat label="Moons" value={body.moons} accent={c.light} />
+              <Stat label="Gravity" value={body.gravity} accent={c.light} />
+              <Stat label="Temperature" value={body.temp} accent={c.light} />
             </div>
 
             {/* scale comparison */}
