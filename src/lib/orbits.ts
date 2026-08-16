@@ -102,6 +102,16 @@ export function auToFrac(a: number): number {
   return Math.min(1.0, f1 + 0.5 * slope * Math.log(a / a1));
 }
 
+/**
+ * Radial fraction for interstellar probes — they live far beyond the 45 AU
+ * edge of the planetary map, so past the Kuiper anchor we extend linearly.
+ * Directions stay true; only the distance is compressed (labelled on screen).
+ */
+export function probeFrac(rAU: number): number {
+  if (rAU <= 45) return auToFrac(rAU);
+  return 0.975 + ((rAU - 45) / 150) * 0.22;
+}
+
 /** Sample one full orbit as world-space points (AU). */
 export function sampleOrbit(el: Elements, n = 160): Vec3[] {
   const pts: Vec3[] = [];

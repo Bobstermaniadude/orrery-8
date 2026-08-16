@@ -1,7 +1,8 @@
 import type { Entity } from "../data/entities";
-import { isBelt, isBody, isMoon } from "../data/entities";
+import { isBelt, isBody, isMoon, isProbe } from "../data/entities";
 import { EARTH_DIAMETER_KM } from "../data/planets";
 import type { BodyColors } from "../data/planets";
+import { probeRAU } from "../data/probes";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./Icons";
 
 function rgba(hex: string, a: number): string {
@@ -12,6 +13,7 @@ interface InfoPanelProps {
   entity: Entity | null;
   prev: Entity | null;
   next: Entity | null;
+  simDays: number;
   onClose: () => void;
   onNav: (id: string) => void;
 }
@@ -67,13 +69,33 @@ function BeltGlyph({ colors, size }: { colors: BodyColors; size: number }) {
   );
 }
 
+/** Diamond marker echoing the on-map spacecraft glyph */
+function ProbeGlyph({ colors, size }: { colors: BodyColors; size: number }) {
+  return (
+    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <div
+        className="h-[46%] w-[46%] rotate-45 rounded-[3px]"
+        style={{
+          background: `linear-gradient(135deg, ${colors.light}, ${colors.base} 55%, ${colors.dark})`,
+          boxShadow: `0 0 34px ${rgba(colors.base, 0.55)}`,
+        }}
+      />
+      <div
+        className="pointer-events-none absolute h-[72%] w-[72%] rotate-45 rounded-[4px] border border-dashed"
+        style={{ borderColor: rgba(colors.light, 0.45) }}
+      />
+    </div>
+  );
+}
+
 function badgeFor(e: Entity): string {
   if (isBody(e)) return e.kind === "star" ? "Star · System Primary" : "Planet · Solar System";
   if (isMoon(e)) return `Moon · of ${e.parentName}`;
+  if (isProbe(e)) return `Spacecraft · ${e.type}`;
   return "Region · Debris Field";
 }
 
-export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPanelProps) {
+export default function InfoPanel({ entity, prev, next, simDays, onClose, onNav }: InfoPanelProps) {
   const open = entity !== null;
   const c = entity?.colors;
 
@@ -114,6 +136,18 @@ export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPa
         { label: "Composition", value: entity.composition },
         { label: "Notable members", value: entity.notable },
         { label: "Discovered", value: entity.discovered },
+      );
+    } else if (isProbe(entity)) {
+      meta = entity.path;
+      const liveR = probeRAU(entity, simDays);
+      const yrs = (simDays / 365.25 + (new Date().getFullYear() - entity.launchYear)).toFixed(0);
+      stats.push(
+        { label: "Distance from Sun", value: `${liveR.toFixed(entity.bound ? 3 : 1)} AU · live` },
+        { label: "Speed", value: entity.speed },
+        { label: "Launched", value: entity.launch },
+        { label: "Status", value: entity.status },
+        { label: "Craft", value: entity.craft },
+        { label: "Time in flight", value: `${yrs} years` },
       );
     }
   }
@@ -166,6 +200,8 @@ export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPa
             <div key={entity.id} className="animate-rise mt-7 flex items-center gap-6">
               {isBelt(entity) ? (
                 <BeltGlyph colors={c} size={92} />
+              ) : isProbe(entity) ? (
+                <ProbeGlyph colors={c} size={80} />
               ) : (
                 <Sphere colors={c} size={isMoon(entity) ? 62 : 80} ring={isBody(entity) && entity.hasRings} />
               )}
@@ -212,12 +248,12 @@ export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPa
             </div>
           </div>
 
-          {/* prev / next */}
+          {/* prev / next — a lone button spans the whole bar, never a grey stub */}
           <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10">
             {prev && (
               <button
                 onClick={() => onNav(prev.id)}
-                className="group flex items-center gap-2 bg-[#070d1a] px-4 py-3.5 text-left transition hover:bg-white/[0.06]"
+                className={`group flex items-center gap-2 bg-[#070d1a] px-4 py-3.5 text-left transition hover:bg-white/[0.06] ${!next ? "col-span-2" : ""}`}
               >
                 <ChevronLeftIcon className="h-4 w-4 shrink-0 text-[#7f8ca3] transition group-hover:-translate-x-0.5 group-hover:text-white" />
                 <div className="min-w-0">
@@ -229,7 +265,7 @@ export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPa
             {next && (
               <button
                 onClick={() => onNav(next.id)}
-                className="group flex items-center justify-end gap-2 bg-[#070d1a] px-4 py-3.5 text-right transition hover:bg-white/[0.06]"
+                className={`group flex items-center justify-end gap-2 bg-[#070d1a] px-4 py-3.5 text-right transition hover:bg-white/[0.06] ${!prev ? "col-span-2" : ""}`}
               >
                 <div className="min-w-0">
                   <div className="font-plex-mono text-[8.5px] uppercase tracking-[0.2em] text-[#67748c]">Next</div>

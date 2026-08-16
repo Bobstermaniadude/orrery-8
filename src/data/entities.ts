@@ -4,13 +4,16 @@ import type { MoonEntity } from "./moons";
 import { MOONS } from "./moons";
 import type { BeltEntity } from "./belts";
 import { BELTS } from "./belts";
+import type { ProbeEntity } from "./probes";
+import { PROBES } from "./probes";
 
-export type Entity = CelestialBody | MoonEntity | BeltEntity;
+export type Entity = CelestialBody | MoonEntity | BeltEntity | ProbeEntity;
 
 const LOOKUP = new Map<string, Entity>();
 for (const b of BODIES) LOOKUP.set(b.id, b);
 for (const m of MOONS) LOOKUP.set(m.id, m);
 for (const b of BELTS) LOOKUP.set(b.id, b);
+for (const p of PROBES) LOOKUP.set(p.id, p);
 
 export function findEntity(id: string | null): Entity | null {
   return id ? (LOOKUP.get(id) ?? null) : null;
@@ -25,12 +28,23 @@ export function isMoon(e: Entity): e is MoonEntity {
 export function isBelt(e: Entity): e is BeltEntity {
   return e.kind === "belt";
 }
+export function isProbe(e: Entity): e is ProbeEntity {
+  return e.kind === "probe";
+}
 
 /**
- * The clickable chips along the top: the Sun + planets, then every major moon
- * grouped after its planet. Belts are left out — they're picked on the map.
+ * The clickable chips along the top: Sun + planets, then every major moon
+ * grouped after its planet, then the human spacecraft. Belts stay out of the
+ * list — they're picked directly on the map.
  */
-export const CHIP_INDEX: Entity[] = [...INDEX_BODIES, ...MOONS];
+export const CHIP_INDEX: Entity[] = [...INDEX_BODIES, ...MOONS, ...PROBES];
+
+/**
+ * The one true prev/next chain used by BOTH the dossier arrows and the
+ * keyboard ←/→ keys, so they can never disagree:
+ * Sun → planets → Halley → probes, with moons cycling among their siblings.
+ */
+const NAV_BODIES: Entity[] = [...BODIES, ...PROBES];
 
 export function entityNeighbors(entity: Entity): { prev: Entity | null; next: Entity | null } {
   /* Moons cycle among their siblings around the same planet (wrapping). */
@@ -43,11 +57,21 @@ export function entityNeighbors(entity: Entity): { prev: Entity | null; next: En
       next: sibs[(i + 1) % sibs.length],
     };
   }
-  /* Everything else steps through the body order (Sun → planets → comet). */
-  const i = BODIES.findIndex((b) => b.id === entity.id);
+  /* Bodies + probes step along the outward chain, stopping at the ends. */
+  const i = NAV_BODIES.findIndex((b) => b.id === entity.id);
   if (i === -1) return { prev: null, next: null };
   return {
-    prev: i > 0 ? BODIES[i - 1] : null,
-    next: i < BODIES.length - 1 ? BODIES[i + 1] : null,
+    prev: i > 0 ? NAV_BODIES[i - 1] : null,
+    next: i < NAV_BODIES.length - 1 ? NAV_BODIES[i + 1] : null,
   };
+}
+
+/** Same chain, for the keyboard arrows. */
+export function stepEntity(id: string | null, dir: 1 | -1): string | null {
+  if (!id) return NAV_BODIES[0].id;
+  const entity = findEntity(id);
+  if (!entity) return NAV_BODIES[0].id;
+  const { prev, next } = entityNeighbors(entity);
+  const target = dir === 1 ? next : prev;
+  return target ? target.id : id;
 }

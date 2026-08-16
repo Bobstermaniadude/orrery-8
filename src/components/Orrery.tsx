@@ -3,12 +3,14 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { CelestialBody } from "../data/planets";
 import { MOONS, moonsOf } from "../data/moons";
 import { BELTS } from "../data/belts";
+import { PROBES, probeRAU } from "../data/probes";
 import {
   TAU,
   auToFrac,
   makeBelt,
   makeKuiper,
   orbitalPosition,
+  probeFrac,
   sampleOrbit,
   toElements,
 } from "../lib/orbits";
@@ -140,6 +142,24 @@ export default function Orrery(props: OrreryProps) {
       const el = toElements(b);
       elems.set(b.id, el);
       orbitPts.set(b.id, sampleOrbit(el, b.id === "halley" ? 260 : 150));
+    }
+
+    /* bound spacecraft (Parker) run through the same Kepler solver */
+    const probeElems = new Map<string, Elements>();
+    const probeOrbitPts = new Map<string, Vec3[]>();
+    for (const pr of PROBES) {
+      if (!pr.bound) continue;
+      const el: Elements = {
+        a: pr.bound.aAU,
+        e: pr.bound.ecc,
+        i: (pr.bound.inclDeg * Math.PI) / 180,
+        node: (pr.bound.nodeDeg * Math.PI) / 180,
+        peri: (pr.bound.periDeg * Math.PI) / 180,
+        m0: (pr.bound.m0Deg * Math.PI) / 180,
+        period: pr.bound.periodDays,
+      };
+      probeElems.set(pr.id, el);
+      probeOrbitPts.set(pr.id, sampleOrbit(el, 160));
     }
 
     const makeStars = () => {
@@ -495,6 +515,19 @@ export default function Orrery(props: OrreryProps) {
             }
           }
         }
+        /* Parker Solar Probe's tight solar orbit */
+        for (const pr of PROBES) {
+          const pts = probeOrbitPts.get(pr.id);
+          if (!pts) continue;
+          const el = probeElems.get(pr.id)!;
+          const k = (maxR * auToFrac(el.a)) / el.a;
+          const active = p.selectedId === pr.id || hoverRef.current === pr.id;
+          ctx.strokeStyle = active ? hexToRgba(pr.colors.base, 0.6) : hexToRgba(pr.colors.base, 0.25);
+          ctx.lineWidth = active ? 1.3 : 1;
+          ctx.setLineDash([2, 4]);
+          strokePath(pts, k);
+          ctx.setLineDash([]);
+        }
       }
 
       /* motion trails */
@@ -679,7 +712,8 @@ export default function Orrery(props: OrreryProps) {
           const oy = Math.sin(mAng) * orb * 0.42;
           const mx = pj.x + ox * ct - oy * st;
           const my = pj.y + ox * st + oy * ct;
-          const mrad = Math.max(1.3, m.size * pscale * pj.s);
+          const mTrue = p.trueSizes ? Math.max(0.8, (m.diameterKm / 5268) * 2.6) : m.size;
+          const mrad = Math.max(1.1, mTrue * pscale * pj.s);
           const mActive = p.selectedId === m.id;
           const mHover = hoverRef.current === m.id;
           const behind = Math.sin(mAng) < 0;
@@ -730,6 +764,91 @@ export default function Orrery(props: OrreryProps) {
             },
           });
         }
+      }
+
+      /* ---- human spacecraft ------------------------------------------------ */
+      for (const pr of PROBES) {
+        const prActive = p.selectedId === pr.id;
+        const prHover = hoverRef.current === pr.id;
+        let wx = 0;
+        let wy = 0;
+        let wz = 0;
+        let rAU = 0;
+        if (pr.bound) {
+          const el = probeElems.get(pr.id)!;
+          const pos = orbitalPosition(el, sim);
+          const k = (maxR * auToFrac(el.a)) / el.a;
+          wx = pos.x * k;
+          wy = pos.y * k;
+          wz = pos.z * k;
+          rAU = pos.r;
+        } else {
+          rAU = probeRAU(pr, sim);
+          const R = maxR * probeFrac(rAU);
+          const lon = (pr.lonDeg * Math.PI) / 180;
+          const lat = (pr.latDeg * Math.PI) / 180;
+          wx = R * Math.cos(lat) * Math.cos(lon);
+          wy = R * Math.cos(lat) * Math.sin(lon);
+          wz = R * Math.sin(lat);
+        }
+        const ppj = project(wx, wy, wz);
+        drawables.push({
+          z2: ppj.z2,
+          fn: () => {
+            /* flight line back to the Sun */
+            ctx.strokeStyle = hexToRgba(pr.colors.base, prActive || prHover ? 0.55 : 0.2);
+            ctx.lineWidth = 1;
+            if (!pr.bound) ctx.setLineDash([2, 6]);
+            ctx.beginPath();
+            ctx.moveTo(sunPj.x, sunPj.y);
+            ctx.lineTo(ppj.x, ppj.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            /* diamond marker */
+            const rr = Math.max(2.6, pr.size * pscale * ppj.s * 0.85);
+            ctx.save();
+            ctx.translate(ppj.x, ppj.y);
+            ctx.rotate(Math.PI / 4);
+            const pg2 = ctx.createRadialGradient(0, 0, 0, 0, 0, rr * 1.6);
+            pg2.addColorStop(0, pr.colors.light);
+            pg2.addColorStop(1, pr.colors.base);
+            ctx.fillStyle = pg2;
+            ctx.fillRect(-rr, -rr, rr * 2, rr * 2);
+            ctx.restore();
+            ctx.strokeStyle = hexToRgba(pr.colors.light, 0.5);
+            ctx.lineWidth = 1;
+            ctx.strokeRect(ppj.x - rr - 2.5, ppj.y - rr - 2.5, (rr + 2.5) * 2, (rr + 2.5) * 2);
+
+            if (prHover && !prActive) {
+              ctx.strokeStyle = hexToRgba(pr.colors.base, 0.6);
+              ctx.beginPath();
+              ctx.arc(ppj.x, ppj.y, rr + 8, 0, TAU);
+              ctx.stroke();
+            }
+            if (prActive) {
+              ctx.strokeStyle = hexToRgba(pr.colors.light, 0.9);
+              ctx.lineWidth = 1.2;
+              ctx.setLineDash([4, 5]);
+              ctx.lineDashOffset = -t * 0.025;
+              ctx.beginPath();
+              ctx.arc(ppj.x, ppj.y, rr + 9, 0, TAU);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            /* name + live distance tag */
+            if (p.showLabels || prActive || prHover) {
+              ctx.font = '500 9px "IBM Plex Mono", monospace';
+              ctx.textAlign = "center";
+              ctx.fillStyle = prActive || prHover ? "rgba(255,255,255,0.92)" : hexToRgba(pr.colors.light, 0.65);
+              ctx.fillText(pr.name.toUpperCase(), ppj.x, ppj.y - rr - 15);
+              ctx.fillStyle = hexToRgba(pr.colors.light, prActive || prHover ? 0.95 : 0.55);
+              ctx.fillText(`${rAU >= 100 ? rAU.toFixed(0) : rAU.toFixed(2)} AU`, ppj.x, ppj.y - rr - 4);
+            }
+            positions.set(pr.id, { x: ppj.x, y: ppj.y, r: rr + 3 });
+          },
+        });
       }
 
       drawables.sort((a, b) => a.z2 - b.z2);
@@ -810,7 +929,14 @@ export default function Orrery(props: OrreryProps) {
       const rr = Math.max(pos.r + 8, 12);
       if ((px - pos.x) ** 2 + (py - pos.y) ** 2 <= rr * rr) return m.id;
     }
-    // 3. belts — elliptical annulus hit-test
+    // 3. spacecraft
+    for (const pr of PROBES) {
+      const pos = positionsRef.current.get(pr.id);
+      if (!pos) continue;
+      const rr = Math.max(pos.r + 8, 14);
+      if ((px - pos.x) ** 2 + (py - pos.y) ** 2 <= rr * rr) return pr.id;
+    }
+    // 4. belts — elliptical annulus hit-test
     for (const belt of BELTS) {
       const band = beltBandsRef.current.get(belt.id);
       if (!band) continue;

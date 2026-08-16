@@ -5,7 +5,8 @@ import Orrery from "./components/Orrery";
 import BugReport from "./components/BugReport";
 import { BugIcon, SunMark } from "./components/Icons";
 import { BODIES } from "./data/planets";
-import { CHIP_INDEX, entityNeighbors, findEntity, isBody } from "./data/entities";
+import { CHIP_INDEX, entityNeighbors, findEntity, isBody, isProbe, stepEntity } from "./data/entities";
+import { probeRAU } from "./data/probes";
 
 const NOISE =
   "image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E";
@@ -74,12 +75,7 @@ export default function App() {
       } else if (e.key === "Escape") {
         setSelectedId(null);
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        setSelectedId((cur) => {
-          const i = CHIP_INDEX.findIndex((b) => b.id === cur);
-          if (i === -1) return CHIP_INDEX[0].id;
-          const n = e.key === "ArrowRight" ? (i + 1) % CHIP_INDEX.length : (i - 1 + CHIP_INDEX.length) % CHIP_INDEX.length;
-          return CHIP_INDEX[n].id;
-        });
+        setSelectedId((cur) => stepEntity(cur, e.key === "ArrowRight" ? 1 : -1));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -150,6 +146,12 @@ export default function App() {
               {selected && isBody(selected) && selected.kind === "planet" && liveAU !== null && (
                 <span className="text-[#7f8ca3]"> · r {liveAU.toFixed(2)} AU</span>
               )}
+              {isProbe(active) && (
+                <span className="text-[#7f8ca3]">
+                  {" "}
+                  · {probeRAU(active, simDays).toFixed(active.bound ? 2 : 1)} AU {active.bound ? "from Sun" : "out"}
+                </span>
+              )}
             </span>
           ) : (
             <span>Scanning — select a body</span>
@@ -190,9 +192,10 @@ export default function App() {
           const isSel = selectedId === e.id;
           const isHov = hoveredId === e.id;
           const prev = CHIP_INDEX[i - 1];
-          /* thin divider where a planet's moons begin */
+          /* thin divider where a planet's moons begin, and where spacecraft begin */
           const groupBreak =
-            e.kind === "moon" && (prev == null || prev.kind !== "moon" || prev.parentId !== e.parentId);
+            (e.kind === "moon" && (prev == null || prev.kind !== "moon" || prev.parentId !== e.parentId)) ||
+            (e.kind === "probe" && prev?.kind !== "probe");
           return (
             <span key={e.id} className="flex shrink-0 items-center md:contents">
               {groupBreak && <span className="mr-1 h-3 w-px shrink-0 bg-white/15 md:mx-0.5" />}
@@ -278,7 +281,14 @@ export default function App() {
       />
 
       {/* ---- dossier panel ------------------------------------------------- */}
-      <InfoPanel entity={selected} prev={prev} next={next} onClose={() => setSelectedId(null)} onNav={(id) => setSelectedId(id)} />
+      <InfoPanel
+        entity={selected}
+        prev={prev}
+        next={next}
+        simDays={simDays}
+        onClose={() => setSelectedId(null)}
+        onNav={(id) => setSelectedId(id)}
+      />
 
       {/* ---- bug report modal ---------------------------------------------- */}
       <BugReport
