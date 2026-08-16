@@ -192,9 +192,10 @@ export default function App() {
           const isSel = selectedId === e.id;
           const isHov = hoveredId === e.id;
           const prev = CHIP_INDEX[i - 1];
-          /* thin divider where a planet's moons begin, and where spacecraft begin */
+          /* thin dividers: where a planet's moons begin, before the comet, before the spacecraft */
           const groupBreak =
             (e.kind === "moon" && (prev == null || prev.kind !== "moon" || prev.parentId !== e.parentId)) ||
+            e.id === "halley" ||
             (e.kind === "probe" && prev?.kind !== "probe");
           return (
             <span key={e.id} className="flex shrink-0 items-center md:contents">

@@ -46,7 +46,6 @@ export interface ProbeEntity {
   launchYear: number;
   status: string;
   speed: string;
-  path: string;
   craft: string;
   fact: string;
 }
@@ -68,7 +67,6 @@ export const PROBES: ProbeEntity[] = [
     launchYear: 1977,
     status: "Interstellar space (since Aug 2012)",
     speed: "16.9 km/s · 3.6 AU/yr",
-    path: "Earth → Jupiter → Saturn & Titan → heliopause (2012) → interstellar space",
     craft: "815 kg · 3.7 m dish · Golden Record",
     fact: "At Saturn, NASA swung Voyager 1 up and out of the ecliptic to catch Titan — which is why it climbs 55° above the planetary plane today. Tilt the view and look up: it's the dot heading for the stars.",
   },
@@ -88,7 +86,6 @@ export const PROBES: ProbeEntity[] = [
     launchYear: 1977,
     status: "Interstellar space (since Nov 2018)",
     speed: "15.3 km/s · 3.2 AU/yr",
-    path: "Earth → Jupiter → Saturn → Uranus → Neptune & Triton → heliopause (2018)",
     craft: "815 kg · 3.7 m dish · Golden Record",
     fact: "Voyager 2's 1977–1989 route exploited a planetary alignment that occurs once every 176 years. Launched before its twin yet arriving later everywhere, it dove 55° below the ecliptic at Neptune — and in ~40,000 years will pass within 4.3 light-years of Sirius.",
   },
@@ -108,7 +105,6 @@ export const PROBES: ProbeEntity[] = [
     launchYear: 2006,
     status: "Kuiper Belt extended mission",
     speed: "13.8 km/s · 2.9 AU/yr",
-    path: "Earth → Jupiter gravity assist (2007) → Pluto (2015) → Arrokoth (2019) → deep Kuiper Belt",
     craft: "478 kg · 2.1 m dish · carries Clyde Tombaugh's ashes",
     fact: "New Horizons left Earth at 16.3 km/s — the fastest planetary launch ever. On 1 Jan 2019 it flew past Arrokoth, 6.6 billion km out: the most distant object ever explored up close. It carries a vial of ashes belonging to Pluto's discoverer.",
   },
@@ -137,9 +133,8 @@ export const PROBES: ProbeEntity[] = [
     launchYear: 2018,
     status: "Active — 88-day solar orbit",
     speed: "Up to 192 km/s · 692,000 km/h",
-    path: "Earth → 7 Venus gravity assists → skimming the corona at 6.1M km from the surface",
     craft: "685 kg · 11.4 cm carbon heat shield",
-    fact: "Behind its 11.4 cm carbon shield, Parker's instruments sit near room temperature while the shield face endures ~1,400 °C. It is the first NASA spacecraft named for a living scientist — Eugene Parker, who predicted the solar wind in 1958.",
+    fact: "Seven Venus gravity assists sculpted its orbit, shaving the perihelion down to 6.1 million km from the solar surface — inside the corona. Behind its 11.4 cm carbon shield the instruments sit near room temperature while the shield face endures ~1,400 °C. It is the first NASA spacecraft named for a living scientist — Eugene Parker, who predicted the solar wind in 1958.",
   },
 ];
 

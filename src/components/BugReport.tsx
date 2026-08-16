@@ -15,8 +15,8 @@ import { BugIcon, CloseIcon } from "./Icons";
  * visitor's mail client instead, so the feature always works.
  * ───────────────────────────────────────────────────────────────────────────
  */
-const REPORT_ENDPOINT = "";
-const REPORT_INBOX = "missions@orrery-8.example"; // used for the mailto draft fallback
+const REPORT_ENDPOINT = "https://formsubmit.co/ajax/testemail3475@gmail.com";
+const REPORT_INBOX = "testemail3475@gmail.com"; // used for the mailto draft fallback
 
 const SEVERITIES = ["Low", "Medium", "High", "Critical"] as const;
 const CATEGORIES = ["Visual glitch", "Incorrect data", "Controls / camera", "Performance", "Crash", "Feature idea", "Other"];

@@ -138,7 +138,6 @@ export default function InfoPanel({ entity, prev, next, simDays, onClose, onNav 
         { label: "Discovered", value: entity.discovered },
       );
     } else if (isProbe(entity)) {
-      meta = entity.path;
       const liveR = probeRAU(entity, simDays);
       const yrs = (simDays / 365.25 + (new Date().getFullYear() - entity.launchYear)).toFixed(0);
       stats.push(
@@ -213,14 +212,16 @@ export default function InfoPanel({ entity, prev, next, simDays, onClose, onNav 
               </div>
             </div>
 
-            {/* meta line */}
-            <div
-              className="font-plex-mono mt-7 flex items-center gap-3 text-[9.5px] uppercase tracking-[0.18em]"
-              style={{ color: c.base }}
-            >
-              <span className="truncate">{meta}</span>
-              <span className="h-px min-w-6 flex-1" style={{ background: rgba(c.base, 0.3) }} />
-            </div>
+            {/* meta line (hidden for probes — no orbital elements to quote) */}
+            {meta && (
+              <div
+                className="font-plex-mono mt-7 flex items-center gap-3 text-[9.5px] uppercase tracking-[0.18em]"
+                style={{ color: c.base }}
+              >
+                <span className="truncate">{meta}</span>
+                <span className="h-px min-w-6 flex-1" style={{ background: rgba(c.base, 0.3) }} />
+              </div>
+            )}
 
             {/* stats */}
             <div className="mt-3 grid grid-cols-2 gap-2">
