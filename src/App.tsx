@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import Controls from "./components/Controls";
 import InfoPanel from "./components/InfoPanel";
 import Orrery from "./components/Orrery";
-import { SunMark } from "./components/Icons";
+import BugReport from "./components/BugReport";
+import { BugIcon, SunMark } from "./components/Icons";
 import { BODIES, INDEX_BODIES } from "./data/planets";
+import { entityNeighbors, findEntity, isBody } from "./data/entities";
 
 const NOISE =
   "image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E";
@@ -14,10 +16,10 @@ interface ViewCommand {
 }
 
 function CornerTicks() {
-  const base = "pointer-events-none fixed z-20 h-5 w-5 border-[#8b98ad]/35";
+  const base = "pointer-events-none fixed z-20 hidden h-5 w-5 border-[#8b98ad]/35 md:block";
   return (
     <>
-      <div className="pointer-events-none fixed inset-3 z-20 border border-white/[0.05]" />
+      <div className="pointer-events-none fixed inset-3 z-20 hidden border border-white/[0.05] md:block" />
       <div className={`${base} left-3 top-3 border-l border-t`} />
       <div className={`${base} right-3 top-3 border-r border-t`} />
       <div className={`${base} bottom-3 left-3 border-b border-l`} />
@@ -41,12 +43,11 @@ export default function App() {
   const [liveAU, setLiveAU] = useState<number | null>(null);
   const [resetToken, setResetToken] = useState(0);
   const [viewCommand, setViewCommand] = useState<ViewCommand | null>(null);
+  const [bugOpen, setBugOpen] = useState(false);
 
-  const selected = BODIES.find((b) => b.id === selectedId) ?? null;
-  const active = BODIES.find((b) => b.id === (hoveredId ?? selectedId)) ?? null;
-  const idx = selected ? BODIES.indexOf(selected) : -1;
-  const prev = idx > 0 ? BODIES[idx - 1] : null;
-  const next = idx >= 0 && idx < BODIES.length - 1 ? BODIES[idx + 1] : null;
+  const selected = findEntity(selectedId);
+  const active = findEntity(hoveredId ?? selectedId);
+  const { prev, next } = selected ? entityNeighbors(selected) : { prev: null, next: null };
 
   const handleSelect = useCallback((id: string | null) => setSelectedId(id), []);
   const handleHover = useCallback((id: string | null) => setHoveredId(id), []);
@@ -122,27 +123,29 @@ export default function App() {
       <CornerTicks />
 
       {/* ---- mission header -------------------------------------------- */}
-      <header className="pointer-events-none absolute left-6 top-6 z-30 md:left-8 md:top-7">
-        <div className="flex items-center gap-3.5">
-          <SunMark className="h-9 w-9 animate-scan md:h-10 md:w-10" />
+      <header className="pointer-events-none absolute left-4 top-4 z-30 md:left-8 md:top-7">
+        <div className="flex items-center gap-3 md:gap-3.5">
+          <SunMark className="h-8 w-8 animate-scan md:h-10 md:w-10" />
           <div>
-            <h1 className="font-display text-[19px] font-bold leading-none tracking-[0.14em] text-white md:text-[24px]">
+            <h1 className="font-display text-[16px] font-bold leading-none tracking-[0.14em] text-white md:text-[24px]">
               ORRERY<span className="text-[#ffb547]">·8</span>
             </h1>
-            <p className="font-plex-mono mt-1.5 text-[9px] uppercase tracking-[0.32em] text-[#7f8ca3]">
+            <p className="font-plex-mono mt-1 text-[8px] uppercase tracking-[0.26em] text-[#7f8ca3] md:mt-1.5 md:text-[9px] md:tracking-[0.32em]">
               Interactive Solar System
             </p>
           </div>
         </div>
-        <div className="font-plex-mono mt-5 flex items-center gap-2.5 text-[9.5px] uppercase tracking-[0.26em] text-[#93a1b8]">
+
+        {/* live tracking readout */}
+        <div className="font-plex-mono mt-3 flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] text-[#93a1b8] md:mt-5 md:gap-2.5 md:text-[9.5px] md:tracking-[0.26em]">
           <span
-            className={active ? "h-1.5 w-1.5 rounded-full" : "animate-pulse-soft h-1.5 w-1.5 rounded-full bg-[#8b98ad]"}
+            className={active ? "h-1.5 w-1.5 shrink-0 rounded-full" : "animate-pulse-soft h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b98ad]"}
             style={active ? { background: active.colors.base, boxShadow: `0 0 10px ${active.colors.base}` } : undefined}
           />
           {active ? (
-            <span>
+            <span className="truncate">
               {hoveredId ? "Locking" : "Tracking"} · <span style={{ color: active.colors.light }}>{active.name}</span>
-              {selected && selected.kind === "planet" && liveAU !== null && (
+              {selected && isBody(selected) && selected.kind === "planet" && liveAU !== null && (
                 <span className="text-[#7f8ca3]"> · r {liveAU.toFixed(2)} AU</span>
               )}
             </span>
@@ -150,12 +153,36 @@ export default function App() {
             <span>Scanning — select a body</span>
           )}
         </div>
+
+        {/* desktop: bug report link */}
+        <button
+          onClick={() => setBugOpen(true)}
+          className="font-plex-mono pointer-events-auto mt-4 hidden items-center gap-2 border border-white/10 bg-[#070d1a]/60 px-3 py-1.5 text-[9px] uppercase tracking-[0.22em] text-[#8b98ad] transition hover:border-[#ffb547]/40 hover:text-[#ffb547] md:flex"
+        >
+          <BugIcon className="h-3.5 w-3.5" />
+          Report a bug
+        </button>
       </header>
+
+      {/* mobile: floating bug button */}
+      <button
+        onClick={() => setBugOpen(true)}
+        aria-label="Report a bug"
+        className="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-[#070d1a]/80 text-[#aab6cc] backdrop-blur-sm transition hover:text-[#ffb547] active:scale-90 md:hidden"
+      >
+        <BugIcon className="h-4 w-4" />
+      </button>
 
       {/* ---- body index chips ------------------------------------------- */}
       <nav
         aria-label="Celestial bodies"
-        className="absolute right-6 top-6 z-30 flex max-w-[52vw] flex-wrap justify-end gap-1.5 md:right-8 md:top-7 md:max-w-[44vw]"
+        className={[
+          "absolute z-30",
+          // mobile: scrollable strip under the header
+          "no-scrollbar inset-x-0 top-[82px] flex gap-1.5 overflow-x-auto px-4 pb-1",
+          // desktop: wrapping grid, top right
+          "md:inset-x-auto md:left-auto md:right-8 md:top-7 md:max-w-[44vw] md:flex-wrap md:justify-end md:overflow-visible md:px-0 md:pb-0",
+        ].join(" ")}
       >
         {INDEX_BODIES.map((b) => {
           const isSel = selectedId === b.id;
@@ -169,7 +196,7 @@ export default function App() {
               aria-pressed={isSel}
               title={`${b.name} — ${b.distanceAU} from the Sun`}
               className={[
-                "flex items-center gap-1.5 border px-2 py-1 transition-all duration-200",
+                "flex shrink-0 items-center gap-1.5 border px-2 py-1 transition-all duration-200 md:shrink",
                 isSel
                   ? "border-white/30 bg-white/[0.08]"
                   : isHov
@@ -178,7 +205,7 @@ export default function App() {
               ].join(" ")}
             >
               <span
-                className="h-2 w-2 rounded-full"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{
                   background: b.colors.base,
                   boxShadow: isSel || isHov ? `0 0 8px ${b.colors.base}` : "none",
@@ -186,7 +213,7 @@ export default function App() {
               />
               <span
                 className={[
-                  "font-plex-mono hidden text-[9px] uppercase tracking-[0.18em] sm:inline",
+                  "font-plex-mono whitespace-nowrap text-[9px] uppercase tracking-[0.18em]",
                   isSel ? "text-white" : "text-[#8b98ad]",
                 ].join(" ")}
               >
@@ -221,11 +248,11 @@ export default function App() {
         onViewReset={() => sendView("reset")}
       />
 
-      {/* ---- hint line --------------------------------------------------- */}
+      {/* ---- hint line (desktop) ----------------------------------------- */}
       <div className="font-plex-mono pointer-events-none absolute bottom-6 right-8 z-30 hidden text-right text-[9px] uppercase leading-relaxed tracking-[0.22em] text-[#5f6b82] lg:block">
         Drag rotate · Scroll zoom · Right-drag pan
         <br />
-        Space pause · ← → travel · Click a world for its dossier
+        Space pause · ← → travel · Click a world, moon or belt for its dossier
       </div>
 
       {/* ---- grain -------------------------------------------------------- */}
@@ -235,12 +262,15 @@ export default function App() {
       />
 
       {/* ---- dossier panel ------------------------------------------------- */}
-      <InfoPanel
-        body={selected}
-        prev={prev}
-        next={next}
-        onClose={() => setSelectedId(null)}
-        onNav={(id) => setSelectedId(id)}
+      <InfoPanel entity={selected} prev={prev} next={next} onClose={() => setSelectedId(null)} onNav={(id) => setSelectedId(id)} />
+
+      {/* ---- bug report modal ---------------------------------------------- */}
+      <BugReport
+        open={bugOpen}
+        onClose={() => setBugOpen(false)}
+        simDays={simDays}
+        speed={speed}
+        selectedName={selected?.name ?? null}
       />
     </div>
   );

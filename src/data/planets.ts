@@ -41,7 +41,6 @@ export interface CelestialBody {
   temp: string;
   fact: string;
   hasRings?: boolean;
-  hasMoon?: boolean;
 }
 
 export const SUN: CelestialBody = {
@@ -152,7 +151,6 @@ export const PLANETS: CelestialBody[] = [
     moons: "1",
     gravity: "9.8 m/s²",
     temp: "15 °C (mean)",
-    hasMoon: true,
     fact: "Earth is the densest planet in the Solar System and the only one not named after a deity — its name derives from old Germanic words for 'ground'.",
   },
   {

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { CelestialBody } from "../data/planets";
+import { MOONS, moonsOf } from "../data/moons";
+import { BELTS } from "../data/belts";
 import {
   TAU,
   auToFrac,
@@ -83,6 +85,9 @@ export default function Orrery(props: OrreryProps) {
   const positionsRef = useRef<Map<string, { x: number; y: number; r: number }>>(new Map());
   const trailsRef = useRef<Map<string, Vec3[]>>(new Map());
   const lastPushRef = useRef<Map<string, number>>(new Map());
+  const beltBandsRef = useRef<
+    Map<string, { cx: number; cy: number; ao: number; bo: number; ai: number; bi: number }>
+  >(new Map());
 
   useEffect(() => {
     if (props.resetToken > 0) {
@@ -277,15 +282,6 @@ export default function Orrery(props: OrreryProps) {
       ctx.fill();
 
       if (b.hasRings) ringArc(sx, sy, pr, false);
-
-      if (b.hasMoon) {
-        const mr = Math.max(12, pr * 2.15);
-        const ma = 1.3 + (TAU * sim) / 27.32;
-        ctx.fillStyle = "#c9d2e2";
-        ctx.beginPath();
-        ctx.arc(sx + Math.cos(ma) * mr, sy + Math.sin(ma) * mr * 0.55, Math.max(1.4, pr * 0.24), 0, TAU);
-        ctx.fill();
-      }
 
       if (hovered && !active) {
         ctx.strokeStyle = hexToRgba(b.colors.base, 0.5);
@@ -518,6 +514,54 @@ export default function Orrery(props: OrreryProps) {
         ctx.fillText("KUIPER BELT", kb.x, kb.y);
       }
 
+      /* ---- belt screen-bands: picking targets + hover highlight -------- */
+      const bandOf = (innerAU: number, outerAU: number) => {
+        const c = project(0, 0, 0);
+        let ao = 0;
+        let bo = 1e9;
+        let ai = 0;
+        let bi = 1e9;
+        for (let i = 0; i < 24; i++) {
+          const ang = (i / 24) * TAU;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          const po = project(ca * maxR * auToFrac(outerAU), sa * maxR * auToFrac(outerAU), 0);
+          const pi = project(ca * maxR * auToFrac(innerAU), sa * maxR * auToFrac(innerAU), 0);
+          const dO = Math.hypot(po.x - c.x, po.y - c.y);
+          const dI = Math.hypot(pi.x - c.x, pi.y - c.y);
+          ao = Math.max(ao, dO);
+          bo = Math.min(bo, dO);
+          ai = Math.max(ai, dI);
+          bi = Math.min(bi, dI);
+        }
+        return { cx: c.x, cy: c.y, ao, bo, ai, bi };
+      };
+      for (const belt of BELTS) {
+        const band = bandOf(belt.innerAU, belt.outerAU);
+        beltBandsRef.current.set(belt.id, band);
+        const bActive = p.selectedId === belt.id;
+        const bHover = hoverRef.current === belt.id;
+        if (bActive || bHover) {
+          ctx.beginPath();
+          ctx.ellipse(band.cx, band.cy, band.ao, band.bo, 0, 0, TAU);
+          ctx.ellipse(band.cx, band.cy, band.ai, band.bi, 0, 0, TAU);
+          ctx.fillStyle = hexToRgba(belt.colors.base, bActive ? 0.14 : 0.09);
+          ctx.fill("evenodd");
+          ctx.strokeStyle = hexToRgba(belt.colors.base, bActive ? 0.65 : 0.4);
+          ctx.lineWidth = bActive ? 1.4 : 1;
+          ctx.setLineDash(bActive ? [5, 6] : []);
+          ctx.lineDashOffset = -t * 0.02;
+          ctx.beginPath();
+          ctx.ellipse(band.cx, band.cy, (band.ao + band.ai) / 2, (band.bo + band.bi) / 2, 0, 0, TAU);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = '600 10px "IBM Plex Mono", monospace';
+          ctx.textAlign = "center";
+          ctx.fillStyle = hexToRgba(belt.colors.light, 0.92);
+          ctx.fillText(belt.name.toUpperCase() + (bActive ? " · SELECTED" : ""), band.cx, band.cy - band.bo - 10);
+        }
+      }
+
       /* ---- depth-sorted pass: belts + bodies --------------------------- */
       type Drawable = { z2: number; fn: () => void };
       const drawables: Drawable[] = [];
@@ -602,6 +646,65 @@ export default function Orrery(props: OrreryProps) {
             positions.set(b.id, { x: pj.x, y: pj.y, r: pr });
           },
         });
+
+        /* ---- major moons of this planet ---------------------------------- */
+        for (const m of moonsOf(b.id)) {
+          const orb = Math.max(m.orbitR * pr, pr + 8);
+          const dir = m.retrograde ? -1 : 1;
+          const mAng = m.angle0 + (dir * TAU * sim) / m.periodDays;
+          const mx = pj.x + Math.cos(mAng) * orb;
+          const my = pj.y + Math.sin(mAng) * orb * 0.42;
+          const mrad = Math.max(1.3, m.size * pscale * pj.s);
+          const mActive = p.selectedId === m.id;
+          const mHover = hoverRef.current === m.id;
+          const behind = Math.sin(mAng) < 0;
+          drawables.push({
+            z2: pj.z2 + 0.5,
+            fn: () => {
+              if (p.showOrbits) {
+                ctx.strokeStyle = "rgba(160,175,200,0.15)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(pj.x, pj.y, orb, orb * 0.42, 0, 0, TAU);
+                ctx.stroke();
+              }
+              ctx.globalAlpha = behind ? 0.5 : 1;
+              const mg = ctx.createRadialGradient(mx - mrad * 0.3, my - mrad * 0.3, mrad * 0.1, mx, my, mrad * 1.1);
+              mg.addColorStop(0, m.colors.light);
+              mg.addColorStop(0.55, m.colors.base);
+              mg.addColorStop(1, m.colors.dark);
+              ctx.fillStyle = mg;
+              ctx.beginPath();
+              ctx.arc(mx, my, mrad, 0, TAU);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              if (mHover && !mActive) {
+                ctx.strokeStyle = hexToRgba(m.colors.base, 0.6);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(mx, my, mrad + 4, 0, TAU);
+                ctx.stroke();
+              }
+              if (mActive) {
+                ctx.strokeStyle = hexToRgba(m.colors.light, 0.9);
+                ctx.lineWidth = 1.1;
+                ctx.setLineDash([3, 4]);
+                ctx.lineDashOffset = -t * 0.02;
+                ctx.beginPath();
+                ctx.arc(mx, my, mrad + 6, 0, TAU);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+              if (p.showLabels || mActive || mHover) {
+                ctx.font = '500 8px "IBM Plex Mono", monospace';
+                ctx.textAlign = "center";
+                ctx.fillStyle = mActive || mHover ? "rgba(255,255,255,0.92)" : "rgba(190,203,222,0.35)";
+                ctx.fillText(m.name.toUpperCase(), mx, my - mrad - 6);
+              }
+              positions.set(m.id, { x: mx, y: my, r: mrad });
+            },
+          });
+        }
       }
 
       drawables.sort((a, b) => a.z2 - b.z2);
@@ -668,11 +771,34 @@ export default function Orrery(props: OrreryProps) {
   /* ---- picking ---------------------------------------------------------- */
   const pick = (px: number, py: number): string | null => {
     const bodies = propsRef.current.bodies;
+    // 1. sun / planets / comet
     for (let i = bodies.length - 1; i >= 0; i--) {
       const pos = positionsRef.current.get(bodies[i].id);
       if (!pos) continue;
       const rr = Math.max(pos.r + 7, 13);
       if ((px - pos.x) ** 2 + (py - pos.y) ** 2 <= rr * rr) return bodies[i].id;
+    }
+    // 2. major moons
+    for (const m of MOONS) {
+      const pos = positionsRef.current.get(m.id);
+      if (!pos) continue;
+      const rr = Math.max(pos.r + 8, 12);
+      if ((px - pos.x) ** 2 + (py - pos.y) ** 2 <= rr * rr) return m.id;
+    }
+    // 3. belts — elliptical annulus hit-test
+    for (const belt of BELTS) {
+      const band = beltBandsRef.current.get(belt.id);
+      if (!band) continue;
+      const dx = px - band.cx;
+      const dy = py - band.cy;
+      const pad = 7;
+      const ao = band.ao + pad;
+      const bo = band.bo + pad;
+      const ai = Math.max(2, band.ai - pad);
+      const bi = Math.max(2, band.bi - pad);
+      const tOut = (dx * dx) / (ao * ao) + (dy * dy) / (bo * bo);
+      const tIn = (dx * dx) / (ai * ai) + (dy * dy) / (bi * bi);
+      if (tOut <= 1 && tIn >= 1) return belt.id;
     }
     return null;
   };
@@ -705,8 +831,8 @@ export default function Orrery(props: OrreryProps) {
             if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
             const cam = camRef.current;
             if (d.mode === "rotate") {
-              cam.yaw += dx * 0.006;
-              cam.pitch = Math.max(0.03, Math.min(1.53, cam.pitch + dy * 0.006));
+              cam.yaw -= dx * 0.006;
+              cam.pitch = Math.max(0.03, Math.min(1.53, cam.pitch - dy * 0.006));
             } else {
               cam.panX += dx;
               cam.panY += dy;

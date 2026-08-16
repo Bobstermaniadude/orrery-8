@@ -100,6 +100,15 @@ body {
   animation: scan-flicker 7s linear infinite;
 }
 
+/* horizontally scrollable chip strip with no visible scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* thin custom scrollbar inside the dossier panel */
 .dossier-scroll::-webkit-scrollbar {
   width: 4px;

@@ -1,16 +1,17 @@
-import type { CelestialBody } from "../data/planets";
-import { EARTH_DIAMETER_KM, PLANETS } from "../data/planets";
+import type { Entity } from "../data/entities";
+import { isBelt, isBody, isMoon } from "../data/entities";
+import { EARTH_DIAMETER_KM } from "../data/planets";
+import type { BodyColors } from "../data/planets";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./Icons";
 
 function rgba(hex: string, a: number): string {
   const n = parseInt(hex.replace("#", ""), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;}
 
 interface InfoPanelProps {
-  body: CelestialBody | null;
-  prev: CelestialBody | null;
-  next: CelestialBody | null;
+  entity: Entity | null;
+  prev: Entity | null;
+  next: Entity | null;
   onClose: () => void;
   onNav: (id: string) => void;
 }
@@ -26,29 +27,121 @@ function Stat({ label, value, accent }: { label: string; value: string; accent: 
   );
 }
 
-export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPanelProps) {
-  const open = body !== null;
-  const c = body?.colors;
+function Sphere({ colors, size, ring }: { colors: BodyColors; size: number; ring?: boolean }) {
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <div
+        className="h-full w-full rounded-full"
+        style={{
+          background: `radial-gradient(circle at 32% 30%, ${colors.light}, ${colors.base} 52%, ${colors.dark} 100%)`,
+          boxShadow: `0 0 46px ${rgba(colors.base, 0.4)}, inset -6px -8px 18px rgba(0,0,0,0.5)`,
+        }}
+      />
+      {ring && (
+        <div
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-[-16deg] rounded-[50%] border-2"
+          style={{ width: size * 1.7, height: size * 0.5, borderColor: rgba("#e3c98f", 0.65) }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Stylized annulus for belt entities */
+function BeltGlyph({ colors, size }: { colors: BodyColors; size: number }) {
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <div
+        className="absolute inset-0 rounded-[50%]"
+        style={{
+          background: `radial-gradient(circle, transparent 34%, ${rgba(colors.base, 0.85)} 40%, ${rgba(colors.light, 0.5)} 52%, ${rgba(colors.base, 0.75)} 64%, transparent 70%)`,
+          transform: "rotateX(58deg)",
+          filter: `drop-shadow(0 0 18px ${rgba(colors.base, 0.4)})`,
+        }}
+      />
+      <div
+        className="absolute left-1/2 top-1/2 h-[26%] w-[26%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ background: "radial-gradient(circle at 35% 30%, #ffe9b0, #ffb547 60%, #d97706)", boxShadow: "0 0 20px rgba(255,181,71,0.6)" }}
+      />
+    </div>
+  );
+}
+
+function badgeFor(e: Entity): string {
+  if (isBody(e)) return e.kind === "star" ? "Star · System Primary" : "Planet · Solar System";
+  if (isMoon(e)) return `Moon · of ${e.parentName}`;
+  return "Region · Debris Field";
+}
+
+export default function InfoPanel({ entity, prev, next, onClose, onNav }: InfoPanelProps) {
+  const open = entity !== null;
+  const c = entity?.colors;
+
+  const stats: { label: string; value: string }[] = [];
+  let meta = "";
+  if (entity && c) {
+    if (isBody(entity)) {
+      meta =
+        entity.kind === "star"
+          ? "The system's gravitational anchor"
+          : `e ${entity.ecc.toFixed(3)} · i ${entity.inclDeg.toFixed(1)}° · a ${entity.aAU.toFixed(2)} AU`;
+      stats.push(
+        { label: "Diameter", value: entity.diameter },
+        { label: "Dist. from Sun", value: `${entity.distance} · ${entity.distanceAU}` },
+        { label: "Orbital period", value: entity.orbitPeriod },
+        { label: "Day length", value: entity.dayLength },
+        { label: "Orbital velocity", value: entity.velocity },
+        { label: "Moons", value: entity.moons },
+        { label: "Gravity", value: entity.gravity },
+        { label: "Temperature", value: entity.temp },
+      );
+    } else if (isMoon(entity)) {
+      meta = `Orbits ${entity.parentName} · ${entity.orbitPeriod}`;
+      stats.push(
+        { label: "Diameter", value: entity.diameter },
+        { label: "Distance", value: entity.distanceFromParent },
+        { label: "Orbital period", value: entity.orbitPeriod },
+        { label: "Discovered", value: entity.discovered },
+        { label: "Gravity", value: entity.gravity },
+        { label: "Temperature", value: entity.temp },
+      );
+    } else if (isBelt(entity)) {
+      meta = `Spans ${entity.innerAU}–${entity.outerAU} AU from the Sun`;
+      stats.push(
+        { label: "Distance range", value: `${entity.innerAU}–${entity.outerAU} AU` },
+        { label: "Width", value: entity.width },
+        { label: "Population", value: entity.count },
+        { label: "Composition", value: entity.composition },
+        { label: "Notable members", value: entity.notable },
+        { label: "Discovered", value: entity.discovered },
+      );
+    }
+  }
+
+  const earthRatio =
+    entity && isMoon(entity) && entity.diameterKm > 0
+      ? entity.diameterKm / EARTH_DIAMETER_KM
+      : entity && isBody(entity) && entity.kind === "planet"
+        ? entity.diameterKm / EARTH_DIAMETER_KM
+        : null;
 
   return (
     <aside
       aria-hidden={!open}
       className={[
         "fixed z-50 flex flex-col overflow-hidden bg-[#070d1a]/95 backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        // mobile: bottom sheet
-        "inset-x-0 bottom-0 max-h-[68vh] rounded-t-2xl border-t border-white/10",
+        "inset-x-0 bottom-0 max-h-[70vh] rounded-t-2xl border-t border-white/10",
         open ? "translate-y-0" : "translate-y-full",
-        // desktop: right dossier
         "md:inset-y-0 md:left-auto md:right-0 md:h-full md:max-h-none md:w-[390px] md:rounded-none md:border-l md:border-t-0",
         open ? "md:translate-x-0 md:translate-y-0" : "md:translate-x-full md:translate-y-0",
       ].join(" ")}
       style={{ boxShadow: open ? `0 0 80px ${rgba(c?.base ?? "#888", 0.12)}` : undefined }}
     >
-      {body && c && (
+      {entity && c && (
         <>
-          {/* colour spine */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] md:inset-y-0 md:h-auto md:w-[3px] md:left-0"
-            style={{ background: `linear-gradient(${typeof window !== "undefined" && window.innerWidth >= 768 ? "180deg" : "90deg"}, ${rgba(c.base, 0)}, ${c.base}, ${rgba(c.base, 0)})` }}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] md:inset-y-0 md:left-0 md:h-auto md:w-[3px]"
+            style={{ background: `linear-gradient(90deg, ${rgba(c.base, 0)}, ${c.base}, ${rgba(c.base, 0)})` }}
           />
 
           <div className="dossier-scroll flex-1 overflow-y-auto px-6 pb-8 pt-6 md:px-8">
@@ -58,12 +151,7 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
                 className="font-plex-mono border px-2 py-1 text-[9px] uppercase tracking-[0.24em]"
                 style={{ color: c.base, borderColor: rgba(c.base, 0.4), background: rgba(c.base, 0.08) }}
               >
-                {body.kind === "star"
-                  ? "Star · System Primary"
-                  : (() => {
-                      const n = PLANETS.findIndex((p) => p.id === body.id);
-                      return n === -1 ? body.type : `Planet · No. 0${n + 1}`;
-                    })()}
+                {badgeFor(entity)}
               </div>
               <button
                 onClick={onClose}
@@ -75,64 +163,42 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
             </div>
 
             {/* sphere + name */}
-            <div key={body.id} className="animate-rise mt-7 flex items-center gap-6">
-              <div className="relative shrink-0">
-                <div
-                  className="h-[74px] w-[74px] rounded-full md:h-[86px] md:w-[86px]"
-                  style={{
-                    background: `radial-gradient(circle at 32% 30%, ${c.light}, ${c.base} 52%, ${c.dark} 100%)`,
-                    boxShadow: `0 0 46px ${rgba(c.base, body.kind === "star" ? 0.55 : 0.32)}, inset -7px -9px 20px rgba(0,0,0,0.5)`,
-                  }}
-                />
-                {body.hasRings && (
-                  <div
-                    className="absolute left-1/2 top-1/2 h-[30px] w-[124px] -translate-x-1/2 -translate-y-1/2 rotate-[-16deg] rounded-[50%] border-2"
-                    style={{ borderColor: rgba("#e3c98f", 0.65) }}
-                  />
-                )}
-              </div>
+            <div key={entity.id} className="animate-rise mt-7 flex items-center gap-6">
+              {isBelt(entity) ? (
+                <BeltGlyph colors={c} size={92} />
+              ) : (
+                <Sphere colors={c} size={isMoon(entity) ? 62 : 80} ring={isBody(entity) && entity.hasRings} />
+              )}
               <div className="min-w-0">
-                <h2 className="font-display text-[26px] font-bold leading-[1.05] text-white md:text-[32px]">
-                  {body.name}
+                <h2 className="font-display text-[26px] font-bold leading-[1.05] text-white md:text-[30px]">
+                  {entity.name}
                 </h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7bd]">{body.blurb}</p>
+                <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7bd]">{entity.blurb}</p>
               </div>
             </div>
 
-            {/* orbital elements */}
+            {/* meta line */}
             <div
               className="font-plex-mono mt-7 flex items-center gap-3 text-[9.5px] uppercase tracking-[0.18em]"
               style={{ color: c.base }}
             >
-              <span>Orbital elements</span>
-              <span className="h-px flex-1" style={{ background: rgba(c.base, 0.3) }} />
-              <span className="text-[#9aa7bd]">
-                {body.kind === "star"
-                  ? "—"
-                  : `e ${body.ecc.toFixed(3)} · i ${body.inclDeg.toFixed(1)}° · a ${body.aAU.toFixed(2)} AU`}
-              </span>
+              <span className="truncate">{meta}</span>
+              <span className="h-px min-w-6 flex-1" style={{ background: rgba(c.base, 0.3) }} />
             </div>
 
             {/* stats */}
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Stat label="Diameter" value={body.diameter} accent={c.light} />
-              <Stat label="Dist. from Sun" value={`${body.distance} · ${body.distanceAU}`} accent={c.light} />
-              <Stat label="Orbital period" value={body.orbitPeriod} accent={c.light} />
-              <Stat label="Day length" value={body.dayLength} accent={c.light} />
-              <Stat label="Orbital velocity" value={body.velocity} accent={c.light} />
-              <Stat label="Moons" value={body.moons} accent={c.light} />
-              <Stat label="Gravity" value={body.gravity} accent={c.light} />
-              <Stat label="Temperature" value={body.temp} accent={c.light} />
+              {stats.map((s) => (
+                <Stat key={s.label} label={s.label} value={s.value} accent={c.light} />
+              ))}
             </div>
 
-            {/* scale comparison */}
-            {body.kind === "planet" && (
+            {/* scale check */}
+            {earthRatio !== null && (
               <div className="mt-4 border border-dashed border-white/15 px-3.5 py-3">
                 <div className="font-plex-mono text-[9px] uppercase tracking-[0.22em] text-[#7f8ca3]">Scale check</div>
                 <div className="mt-1.5 text-[13px] text-[#c7d2e4]">
-                  {body.diameterKm >= EARTH_DIAMETER_KM
-                    ? `≈ ${(body.diameterKm / EARTH_DIAMETER_KM).toFixed(body.diameterKm / EARTH_DIAMETER_KM >= 10 ? 1 : 2)} × Earth's diameter`
-                    : `≈ ${(body.diameterKm / EARTH_DIAMETER_KM).toFixed(2)} × Earth's diameter`}
+                  {earthRatio >= 1 ? `≈ ${earthRatio.toFixed(earthRatio >= 10 ? 1 : 2)} × Earth's diameter` : `≈ ${earthRatio.toFixed(2)} × Earth's diameter`}
                 </div>
               </div>
             )}
@@ -140,16 +206,13 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
             {/* field note */}
             <div className="mt-6">
               <div className="font-plex-mono text-[9px] uppercase tracking-[0.28em] text-[#7f8ca3]">Field note</div>
-              <p
-                className="mt-2.5 border-l-2 pl-4 text-[13.5px] leading-relaxed text-[#c7d2e4]"
-                style={{ borderColor: c.base }}
-              >
-                {body.fact}
+              <p className="mt-2.5 border-l-2 pl-4 text-[13.5px] leading-relaxed text-[#c7d2e4]" style={{ borderColor: c.base }}>
+                {entity.fact}
               </p>
             </div>
           </div>
 
-          {/* prev / next navigation */}
+          {/* prev / next */}
           <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10">
             {prev && (
               <button
@@ -158,7 +221,7 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
               >
                 <ChevronLeftIcon className="h-4 w-4 shrink-0 text-[#7f8ca3] transition group-hover:-translate-x-0.5 group-hover:text-white" />
                 <div className="min-w-0">
-                  <div className="font-plex-mono text-[8.5px] uppercase tracking-[0.2em] text-[#67748c]">Inward</div>
+                  <div className="font-plex-mono text-[8.5px] uppercase tracking-[0.2em] text-[#67748c]">Previous</div>
                   <div className="truncate text-[13px] font-medium text-[#d5deee]">{prev.name}</div>
                 </div>
               </button>
@@ -169,7 +232,7 @@ export default function InfoPanel({ body, prev, next, onClose, onNav }: InfoPane
                 className="group flex items-center justify-end gap-2 bg-[#070d1a] px-4 py-3.5 text-right transition hover:bg-white/[0.06]"
               >
                 <div className="min-w-0">
-                  <div className="font-plex-mono text-[8.5px] uppercase tracking-[0.2em] text-[#67748c]">Outward</div>
+                  <div className="font-plex-mono text-[8.5px] uppercase tracking-[0.2em] text-[#67748c]">Next</div>
                   <div className="truncate text-[13px] font-medium text-[#d5deee]">{next.name}</div>
                 </div>
                 <ChevronRightIcon className="h-4 w-4 shrink-0 text-[#7f8ca3] transition group-hover:translate-x-0.5 group-hover:text-white" />

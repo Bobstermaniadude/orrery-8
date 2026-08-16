@@ -125,6 +125,32 @@ export function TrueSizeIcon({ className }: IconProps) {
   );
 }
 
+export function BugIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <ellipse cx="12" cy="13.5" rx="5" ry="6" />
+      <path d="M12 8v11M9.5 8.5C9 6.5 9.5 4.5 11 3.5M14.5 8.5c.5-2 0-4-1.5-5" />
+      <path d="M7 12H3.5M7 16.5l-3 2M8 8.5L5.5 6M17 12h3.5M17 16.5l3 2M16 8.5l2.5-2.5" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z" />
+    </svg>
+  );
+}
+
+export function ChevronUpIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M5.5 14.5L12 8l6.5 6.5" />
+    </svg>
+  );
+}
+
 export function SunMark({ className }: IconProps) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
