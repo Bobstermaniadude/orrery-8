@@ -17,6 +17,12 @@ export interface MoonEntity {
   periodDays: number;
   angle0: number;
   retrograde?: boolean;
+  /**
+   * Screen-space tilt of the orbit plane in degrees. 0 = flat ellipse (most
+   * moons). Uranus's moons use ~80° because the planet is tipped 98° on its
+   * axis, so its moons circle it "sideways" relative to the ecliptic.
+   */
+  orbitTiltDeg?: number;
   /* --- dossier data ----------------------------------------------------- */
   diameter: string;
   diameterKm: number;
@@ -262,6 +268,7 @@ export const MOONS: MoonEntity[] = [
     size: 1.7,
     periodDays: 12,
     angle0: 1.0,
+    orbitTiltDeg: 80,
     diameter: "1,578 km",
     diameterKm: 1578,
     distanceFromParent: "435,910 km from Uranus",
@@ -284,6 +291,7 @@ export const MOONS: MoonEntity[] = [
     size: 1.6,
     periodDays: 15,
     angle0: 3.2,
+    orbitTiltDeg: 80,
     diameter: "1,523 km",
     diameterKm: 1523,
     distanceFromParent: "583,520 km from Uranus",
@@ -306,6 +314,7 @@ export const MOONS: MoonEntity[] = [
     size: 1.2,
     periodDays: 8,
     angle0: 5.0,
+    orbitTiltDeg: 80,
     diameter: "472 km",
     diameterKm: 472,
     distanceFromParent: "129,390 km from Uranus",

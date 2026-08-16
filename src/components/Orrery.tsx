@@ -30,6 +30,7 @@ interface OrreryProps {
   showOrbits: boolean;
   showLabels: boolean;
   showTrails: boolean;
+  showMoons: boolean;
   trueSizes: boolean;
   showGrid: boolean;
   resetToken: number;
@@ -203,16 +204,22 @@ export default function Orrery(props: OrreryProps) {
     };
 
     /* ---- painters ------------------------------------------------------- */
-    const ringArc = (x: number, y: number, pr: number, back: boolean) => {
-      const rot = -0.45;
-      const squash = 0.42;
-      const bands: Array<[number, number, number]> = [
+    const ringArc = (
+      x: number,
+      y: number,
+      pr: number,
+      back: boolean,
+      rot = -0.45,
+      squash = 0.42,
+      color = "#e3c98f",
+      bands: Array<[number, number, number]> = [
         [2.05, 0.34, 0.4],
         [1.68, 0.2, 0.6],
         [1.42, 0.12, 0.42],
-      ];
+      ],
+    ) => {
       for (const [rr, lw, alpha] of bands) {
-        ctx.strokeStyle = hexToRgba("#e3c98f", alpha);
+        ctx.strokeStyle = hexToRgba(color, alpha);
         ctx.lineWidth = Math.max(1, pr * lw);
         ctx.beginPath();
         ctx.ellipse(x, y, pr * rr, pr * rr * squash, rot, back ? Math.PI : 0, back ? TAU : Math.PI);
@@ -271,6 +278,12 @@ export default function Orrery(props: OrreryProps) {
       const ly = sy + (dy / dl) * pr * 0.5;
 
       if (b.hasRings) ringArc(sx, sy, pr, true);
+      /* Uranus: tipped 98° on its side, so its faint rings stand nearly vertical */
+      if (b.id === "uranus")
+        ringArc(sx, sy, pr, true, -1.12, 0.3, "#9fd8dd", [
+          [1.9, 0.16, 0.3],
+          [1.55, 0.1, 0.45],
+        ]);
 
       const pg = ctx.createRadialGradient(lx, ly, pr * 0.12, sx, sy, pr * 1.08);
       pg.addColorStop(0, b.colors.light);
@@ -282,6 +295,11 @@ export default function Orrery(props: OrreryProps) {
       ctx.fill();
 
       if (b.hasRings) ringArc(sx, sy, pr, false);
+      if (b.id === "uranus")
+        ringArc(sx, sy, pr, false, -1.12, 0.3, "#9fd8dd", [
+          [1.9, 0.16, 0.3],
+          [1.55, 0.1, 0.45],
+        ]);
 
       if (hovered && !active) {
         ctx.strokeStyle = hexToRgba(b.colors.base, 0.5);
@@ -648,12 +666,19 @@ export default function Orrery(props: OrreryProps) {
         });
 
         /* ---- major moons of this planet ---------------------------------- */
+        if (!p.showMoons) continue;
         for (const m of moonsOf(b.id)) {
           const orb = Math.max(m.orbitR * pr, pr + 8);
           const dir = m.retrograde ? -1 : 1;
           const mAng = m.angle0 + (dir * TAU * sim) / m.periodDays;
-          const mx = pj.x + Math.cos(mAng) * orb;
-          const my = pj.y + Math.sin(mAng) * orb * 0.42;
+          /* screen-space tilt of the orbit plane (Uranus's moons go sideways) */
+          const tilt = ((m.orbitTiltDeg ?? 0) * Math.PI) / 180;
+          const ct = Math.cos(tilt);
+          const st = Math.sin(tilt);
+          const ox = Math.cos(mAng) * orb;
+          const oy = Math.sin(mAng) * orb * 0.42;
+          const mx = pj.x + ox * ct - oy * st;
+          const my = pj.y + ox * st + oy * ct;
           const mrad = Math.max(1.3, m.size * pscale * pj.s);
           const mActive = p.selectedId === m.id;
           const mHover = hoverRef.current === m.id;
@@ -665,7 +690,7 @@ export default function Orrery(props: OrreryProps) {
                 ctx.strokeStyle = "rgba(160,175,200,0.15)";
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.ellipse(pj.x, pj.y, orb, orb * 0.42, 0, 0, TAU);
+                ctx.ellipse(pj.x, pj.y, orb, orb * 0.42, tilt, 0, TAU);
                 ctx.stroke();
               }
               ctx.globalAlpha = behind ? 0.5 : 1;

@@ -4,8 +4,8 @@ import InfoPanel from "./components/InfoPanel";
 import Orrery from "./components/Orrery";
 import BugReport from "./components/BugReport";
 import { BugIcon, SunMark } from "./components/Icons";
-import { BODIES, INDEX_BODIES } from "./data/planets";
-import { entityNeighbors, findEntity, isBody } from "./data/entities";
+import { BODIES } from "./data/planets";
+import { CHIP_INDEX, entityNeighbors, findEntity, isBody } from "./data/entities";
 
 const NOISE =
   "image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E";
@@ -37,6 +37,7 @@ export default function App() {
   const [showOrbits, setShowOrbits] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [showTrails, setShowTrails] = useState(true);
+  const [showMoons, setShowMoons] = useState(true);
   const [trueSizes, setTrueSizes] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [simDays, setSimDays] = useState(0);
@@ -74,10 +75,10 @@ export default function App() {
         setSelectedId(null);
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         setSelectedId((cur) => {
-          const i = BODIES.findIndex((b) => b.id === cur);
-          if (i === -1) return BODIES[0].id;
-          const n = e.key === "ArrowRight" ? (i + 1) % BODIES.length : (i - 1 + BODIES.length) % BODIES.length;
-          return BODIES[n].id;
+          const i = CHIP_INDEX.findIndex((b) => b.id === cur);
+          if (i === -1) return CHIP_INDEX[0].id;
+          const n = e.key === "ArrowRight" ? (i + 1) % CHIP_INDEX.length : (i - 1 + CHIP_INDEX.length) % CHIP_INDEX.length;
+          return CHIP_INDEX[n].id;
         });
       }
     };
@@ -110,6 +111,7 @@ export default function App() {
         showOrbits={showOrbits}
         showLabels={showLabels}
         showTrails={showTrails}
+        showMoons={showMoons}
         trueSizes={trueSizes}
         showGrid={showGrid}
         resetToken={resetToken}
@@ -184,42 +186,54 @@ export default function App() {
           "md:inset-x-auto md:left-auto md:right-8 md:top-7 md:max-w-[44vw] md:flex-wrap md:justify-end md:overflow-visible md:px-0 md:pb-0",
         ].join(" ")}
       >
-        {INDEX_BODIES.map((b) => {
-          const isSel = selectedId === b.id;
-          const isHov = hoveredId === b.id;
+        {CHIP_INDEX.map((e, i) => {
+          const isSel = selectedId === e.id;
+          const isHov = hoveredId === e.id;
+          const prev = CHIP_INDEX[i - 1];
+          /* thin divider where a planet's moons begin */
+          const groupBreak =
+            e.kind === "moon" && (prev == null || prev.kind !== "moon" || prev.parentId !== e.parentId);
           return (
-            <button
-              key={b.id}
-              onClick={() => setSelectedId(isSel ? null : b.id)}
-              onMouseEnter={() => setHoveredId(b.id)}
-              onMouseLeave={() => setHoveredId((h) => (h === b.id ? null : h))}
-              aria-pressed={isSel}
-              title={`${b.name} — ${b.distanceAU} from the Sun`}
-              className={[
-                "flex shrink-0 items-center gap-1.5 border px-2 py-1 transition-all duration-200 md:shrink",
-                isSel
-                  ? "border-white/30 bg-white/[0.08]"
-                  : isHov
-                    ? "border-white/20 bg-white/[0.05]"
-                    : "border-white/[0.08] bg-[#070d1a]/60 hover:border-white/20",
-              ].join(" ")}
-            >
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{
-                  background: b.colors.base,
-                  boxShadow: isSel || isHov ? `0 0 8px ${b.colors.base}` : "none",
-                }}
-              />
-              <span
+            <span key={e.id} className="flex shrink-0 items-center md:contents">
+              {groupBreak && <span className="mr-1 h-3 w-px shrink-0 bg-white/15 md:mx-0.5" />}
+              <button
+                onClick={() => setSelectedId(isSel ? null : e.id)}
+                onMouseEnter={() => setHoveredId(e.id)}
+                onMouseLeave={() => setHoveredId((h) => (h === e.id ? null : h))}
+                aria-pressed={isSel}
+                title={
+                  e.kind === "moon"
+                    ? `${e.name} — moon of ${e.parentName}`
+                    : isBody(e)
+                      ? `${e.name} — ${e.distanceAU} from the Sun`
+                      : e.name
+                }
                 className={[
-                  "font-plex-mono whitespace-nowrap text-[9px] uppercase tracking-[0.18em]",
-                  isSel ? "text-white" : "text-[#8b98ad]",
+                  "flex shrink-0 items-center gap-1.5 border px-2 py-1 transition-all duration-200 md:shrink",
+                  isSel
+                    ? "border-white/30 bg-white/[0.08]"
+                    : isHov
+                      ? "border-white/20 bg-white/[0.05]"
+                      : "border-white/[0.08] bg-[#070d1a]/60 hover:border-white/20",
                 ].join(" ")}
               >
-                {b.name}
-              </span>
-            </button>
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    background: e.colors.base,
+                    boxShadow: isSel || isHov ? `0 0 8px ${e.colors.base}` : "none",
+                  }}
+                />
+                <span
+                  className={[
+                    "font-plex-mono whitespace-nowrap text-[9px] uppercase tracking-[0.18em]",
+                    isSel ? "text-white" : "text-[#8b98ad]",
+                  ].join(" ")}
+                >
+                  {e.name}
+                </span>
+              </button>
+            </span>
           );
         })}
       </nav>
@@ -233,6 +247,7 @@ export default function App() {
         showOrbits={showOrbits}
         showLabels={showLabels}
         showTrails={showTrails}
+        showMoons={showMoons}
         trueSizes={trueSizes}
         showGrid={showGrid}
         onTogglePlay={() => setPlaying((p) => !p)}
@@ -241,6 +256,7 @@ export default function App() {
         onToggleOrbits={() => setShowOrbits((v) => !v)}
         onToggleLabels={() => setShowLabels((v) => !v)}
         onToggleTrails={() => setShowTrails((v) => !v)}
+        onToggleMoons={() => setShowMoons((v) => !v)}
         onToggleTrueSizes={() => setTrueSizes((v) => !v)}
         onToggleGrid={() => setShowGrid((v) => !v)}
         onZoomIn={() => sendView("in")}

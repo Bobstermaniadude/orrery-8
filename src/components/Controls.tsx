@@ -6,6 +6,7 @@ import {
   GridIcon,
   LabelIcon,
   MinusIcon,
+  MoonIcon,
   OrbitIcon,
   PauseIcon,
   PlayIcon,
@@ -26,6 +27,7 @@ interface ControlsProps {
   showOrbits: boolean;
   showLabels: boolean;
   showTrails: boolean;
+  showMoons: boolean;
   trueSizes: boolean;
   showGrid: boolean;
   onTogglePlay: () => void;
@@ -34,6 +36,7 @@ interface ControlsProps {
   onToggleOrbits: () => void;
   onToggleLabels: () => void;
   onToggleTrails: () => void;
+  onToggleMoons: () => void;
   onToggleTrueSizes: () => void;
   onToggleGrid: () => void;
   onZoomIn: () => void;
@@ -90,6 +93,13 @@ export default function Controls(props: ControlsProps) {
       <Toggle on={props.showOrbits} label="Orbits" icon={<OrbitIcon className="h-3.5 w-3.5" />} onClick={props.onToggleOrbits} />
       <Toggle on={props.showLabels} label="Labels" icon={<LabelIcon className="h-3.5 w-3.5" />} onClick={props.onToggleLabels} />
       <Toggle on={props.showTrails} label="Trails" icon={<TrailIcon className="h-3.5 w-3.5" />} onClick={props.onToggleTrails} />
+      <Toggle
+        on={props.showMoons}
+        label="Moons"
+        title="Show the major moons orbiting each planet"
+        icon={<MoonIcon className="h-3.5 w-3.5" />}
+        onClick={props.onToggleMoons}
+      />
       <Toggle
         on={props.trueSizes}
         label="True sizes"
