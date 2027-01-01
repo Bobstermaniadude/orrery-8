@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import Controls from "./components/Controls";
 import InfoPanel from "./components/InfoPanel";
 import Orrery from "./components/Orrery";
@@ -299,6 +300,9 @@ export default function App() {
         speed={speed}
         selectedName={selected?.name ?? null}
       />
+
+      {/* ---- vercel web analytics ------------------------------------------ */}
+      <Analytics />
     </div>
   );
 }
